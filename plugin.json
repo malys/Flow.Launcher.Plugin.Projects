@@ -1,0 +1,1 @@
+{"ID":"A1F73FA38F9D4E00B17A94FAE44A4F7B","ActionKeyword":"p","Name":"Projects","Description":"Git repositories under ~/git. Enter opens VS Code; context menu: Terminal, Git Extensions, Explorer, copy path.","Author":"malys","Version":"1.0.0","Language":"python","Website":"https://github.com/malys/Flow.Launcher.Plugin.Projects","IcoPath":"icon.png","ExecuteFileName":"main.py"}
