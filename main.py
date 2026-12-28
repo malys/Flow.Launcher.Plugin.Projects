@@ -11,6 +11,8 @@ import sys
 import tempfile
 import unicodedata
 
+import cache
+
 DEFAULT_ROOTS = r"~\git"
 MAX_DEPTH = 3
 LIMIT = 30
@@ -34,6 +36,12 @@ def tools():
     return [(label, [exe] + args) for label, exe, args in candidates if exe and os.path.exists(exe)]
 
 
+def last_use(path):
+    git = os.path.join(path, ".git")
+    index = os.path.join(git, "index")
+    return os.path.getmtime(index if os.path.exists(index) else git)
+
+
 def repos(roots):
     """[(path, last use time)] of directories holding `.git`, up to MAX_DEPTH below each root.
     Does not descend into repositories nor dot directories."""
@@ -44,8 +52,7 @@ def repos(roots):
             path, depth = stack.pop()
             git = os.path.join(path, ".git")
             if os.path.exists(git):
-                index = os.path.join(git, "index")
-                found.append((path, os.path.getmtime(index if os.path.exists(index) else git)))
+                found.append((path, last_use(path)))
                 continue
             if depth >= MAX_DEPTH:
                 continue
@@ -60,7 +67,9 @@ def repos(roots):
 def query(text, settings):
     roots = [r for r in ((settings.get("roots") or "").strip() or DEFAULT_ROOTS).splitlines() if r.strip()]
     words = fold(text).split()
-    found = [(p, t) for p, t in repos(roots) if all(w in fold(p) for w in words)]
+    # The folder scan is kept 5 minutes; the last use time stays live, so the order follows your work
+    paths = cache.cached("Projects", "\n".join(roots), lambda: [p for p, _ in repos(roots)], ttl=300)
+    found = [(p, last_use(p)) for p in paths if all(w in fold(p) for w in words) and os.path.isdir(p)]
     found.sort(key=lambda r: (not words or not fold(os.path.basename(r[0])).startswith(words[0]), -r[1]))
     default = (tools() or [("Explorer", None)])[0][0]
     return [{
@@ -89,6 +98,7 @@ def run(index, path):
 
 
 def selftest():
+    cache.ROOT = None  # tests never touch the real cache
     with tempfile.TemporaryDirectory() as root:
         for d in (r"a\repo1\.git", r"a\repo1\nested\.git", r"b\c\repo2\.git", r".hidden\repo3\.git", r"x\y\z\w\deep\.git"):
             os.makedirs(os.path.join(root, d))
