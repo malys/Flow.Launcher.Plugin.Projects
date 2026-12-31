@@ -1,9 +1,8 @@
 """Flow Launcher plugin `Projects`: git repositories under ~/git (keyword `p`).
 Enter opens the repository in VS Code. Context menu (Shift+Enter): Windows Terminal, Git Extensions,
 Explorer, copy path. Empty query lists the most recently used repositories first.
-Standard library only: Flow runs `main.py <JSON-RPC request>` and reads the JSON answer on stdout.
+Standard library only: Flow keeps `main.py` running and talks JSON-RPC to it (rpc.py).
 Self-check: `python main.py --selftest`."""
-import json
 import os
 import shutil
 import subprocess
@@ -12,6 +11,7 @@ import tempfile
 import unicodedata
 
 import cache
+import rpc
 
 DEFAULT_ROOTS = r"~\git"
 MAX_DEPTH = 3
@@ -97,6 +97,11 @@ def run(index, path):
         os.startfile(path)
 
 
+def copy(_, path):
+    subprocess.run(["clip"], input=path.encode("utf-16"), stdout=subprocess.DEVNULL,  # stdout is Flow's channel
+                   creationflags=NO_WINDOW, check=False)
+
+
 def selftest():
     cache.ROOT = None  # tests never touch the real cache
     with tempfile.TemporaryDirectory() as root:
@@ -112,14 +117,5 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--selftest"]:
         selftest()
         sys.exit()
-    request = json.loads(sys.argv[1])
-    method, params = request.get("method"), request.get("parameters") or []
-    if method in ("query", "context_menu"):
-        answer = query(params[0], request.get("settings") or {}) if method == "query" else context_menu(params[0])
-        sys.stdout.buffer.write(json.dumps({"result": answer}).encode("utf-8"))
-    elif method == "run":
-        run(*params)
-    elif method == "explore":
-        os.startfile(params[1])
-    elif method == "copy":
-        subprocess.run(["clip"], input=params[1].encode("utf-16"), creationflags=NO_WINDOW, check=False)
+    rpc.serve({"query": query, "context_menu": context_menu, "run": run,
+               "explore": lambda _, path: os.startfile(path), "copy": copy})

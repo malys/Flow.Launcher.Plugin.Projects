@@ -25,6 +25,11 @@ git clone https://github.com/malys/Flow.Launcher.Plugin.Projects "$env:APPDATA\F
 
 Then restart Flow Launcher.
 
+## Update
+
+Run `git pull` in the plugin folder, then restart Flow Launcher: Flow keeps the plugin running and loads new code only at startup.
+Do not use Flow's "Reload Plugin Data": in Flow 2.1.4 it stops the plugins of this type until the next restart.
+
 ## Check
 
 ```powershell
